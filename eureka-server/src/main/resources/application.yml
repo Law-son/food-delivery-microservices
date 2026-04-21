@@ -1,0 +1,39 @@
+server:
+  port: 8761
+
+spring:
+  application:
+    name: eureka-server
+
+# ── Eureka (standalone — does NOT register with itself) ───────────────────────
+eureka:
+  instance:
+    hostname: localhost
+  client:
+    register-with-eureka: false     # server doesn't register itself
+    fetch-registry: false           # server doesn't fetch registry
+    service-url:
+      defaultZone: http://${eureka.instance.hostname}:${server.port}/eureka/
+  server:
+    wait-time-in-ms-when-sync-empty: 0   # speed up startup in dev
+
+# ── Actuator ──────────────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+---
+# ── Docker profile ─────────────────────────────────────────────────────────────
+spring:
+  config:
+    activate:
+      on-profile: docker
+
+eureka:
+  instance:
+    hostname: eureka-server
+  client:
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/

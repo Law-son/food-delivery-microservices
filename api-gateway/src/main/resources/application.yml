@@ -1,0 +1,89 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  # ── Spring Cloud Gateway routes ────────────────────────────────────────────
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: false          # manual routes defined below (not auto-discovery)
+          lower-case-service-id: true
+      routes:
+        # Auth endpoints (public — no JWT required)
+        - id: customer-service-auth
+          uri: lb://customer-service
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - RewritePath=/api/auth/(?<segment>.*), /api/auth/${segment}
+
+        # Customer endpoints (JWT required)
+        - id: customer-service
+          uri: lb://customer-service
+          predicates:
+            - Path=/api/customers/**
+
+        # Restaurant endpoints
+        - id: restaurant-service
+          uri: lb://restaurant-service
+          predicates:
+            - Path=/api/restaurants/**
+
+        # Order endpoints (rate-limited in Section 6)
+        - id: order-service
+          uri: lb://order-service
+          predicates:
+            - Path=/api/orders/**
+
+        # Delivery endpoints
+        - id: delivery-service
+          uri: lb://delivery-service
+          predicates:
+            - Path=/api/deliveries/**
+
+      # ── CORS ──────────────────────────────────────────────────────────────
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins:
+              - "http://localhost:3000"
+              - "http://localhost:5173"
+            allowed-methods: "*"
+            allowed-headers: "*"
+            allow-credentials: true
+
+# ── JWT (same secret as customer-service; gateway validates, then strips) ─────
+app:
+  jwt:
+    secret: ${JWT_SECRET:changeme-use-a-strong-256bit-secret-in-production-please}
+
+# ── Eureka ────────────────────────────────────────────────────────────────────
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+# ── Actuator ──────────────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+
+---
+# ── Docker profile ─────────────────────────────────────────────────────────────
+spring:
+  config:
+    activate:
+      on-profile: docker
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka
